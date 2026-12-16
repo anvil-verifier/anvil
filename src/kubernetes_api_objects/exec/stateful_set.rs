@@ -6,6 +6,7 @@ use crate::kubernetes_api_objects::exec::{
     pod_template_spec::*, resource::*,
 };
 use crate::kubernetes_api_objects::spec::{resource::*, stateful_set::*};
+use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use vstd::prelude::*;
 
 verus! {
@@ -314,20 +315,20 @@ impl RollingUpdateStatefulSetStrategy {
         self.inner.partition
     }
 
-    // Simplified implementation treating IntOrString values as integers only
+    // Strings are unsupported, even if they contain a decimal integer.
     #[verifier(external_body)]
-    pub fn max_unavailable(&self) -> (max_unavailable: Option<i32>)
+    pub fn max_unavailable(&self) -> (max_unavailable: Result<Option<i32>, ()>)
         ensures
-            self@.max_unavailable is Some == max_unavailable is Some,
-            max_unavailable is Some ==> max_unavailable->0 as int == self@.max_unavailable->0,
+            match max_unavailable {
+                Ok(Some(value)) => self@.max_unavailable == Ok(Some(value as int)),
+                Ok(None) => self@.max_unavailable == Ok(None),
+                Err(()) => self@.max_unavailable == Err(()),
+            },
     {
         match &self.inner.max_unavailable {
-            Some(mu) => match mu {
-                k8s_openapi::apimachinery::pkg::util::intstr::IntOrString::Int(i) => Some(*i),
-                // TODO: support the String option
-                k8s_openapi::apimachinery::pkg::util::intstr::IntOrString::String(_) => panic!(),
-            },
-            None => None,
+            Some(IntOrString::Int(i)) => Ok(Some(*i)),
+            Some(IntOrString::String(_)) => Err(()),
+            None => Ok(None),
         }
     }
 
@@ -342,9 +343,7 @@ impl RollingUpdateStatefulSetStrategy {
     pub fn set_max_unavailable(&mut self, max_unavailable: i32)
         ensures final(self)@ == old(self)@.with_max_unavailable(max_unavailable as int),
     {
-        self.inner.max_unavailable = Some(
-            k8s_openapi::apimachinery::pkg::util::intstr::IntOrString::Int(max_unavailable)
-        );
+        self.inner.max_unavailable = Some(IntOrString::Int(max_unavailable));
     }
 }
 

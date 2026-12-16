@@ -70,25 +70,22 @@ impl VStatefulSetView {
         self.spec.replicas->0 >= 0
 
         &&& self.spec.update_strategy is Some ==> {
-            (
-                self.spec.update_strategy->0.type_ is Some ==> (
-                    (
-                        self.spec.update_strategy->0.type_->0 == "OnDelete"@
-                        // rollingUpdate block only appear when type == "RollingUpdate"
-                        && self.spec.update_strategy->0.rolling_update is None
-                    )
-                    || (
-                        self.spec.update_strategy->0.type_->0 == "RollingUpdate"@
-                        && (self.spec.update_strategy->0.rolling_update is Some ==>
-                            // partition should be non-negative, maxUnavailable should be positive
-                            match (self.spec.update_strategy->0.rolling_update->0.partition, self.spec.update_strategy->0.rolling_update->0.max_unavailable) {
-                                (Some(partition), Some(max_unavailable)) => partition >= 0 && max_unavailable > 0,
-                                (Some(partition), None) => partition >= 0,
-                                (None, Some(max_unavailable)) => max_unavailable > 0,
-                                (None, None) => true,
-                            }
-                        )
-                    )
+            let strategy = self.spec.update_strategy->0;
+            &&& strategy.rolling_update is Some ==> strategy.rolling_update->0.max_unavailable is Ok
+            &&& strategy.type_ is Some ==> (
+                (strategy.type_->0 == "OnDelete"@ && strategy.rolling_update is None)
+                || (
+                    strategy.type_->0 == "RollingUpdate"@
+                    && (strategy.rolling_update is Some ==> {
+                        let rolling_update = strategy.rolling_update->0;
+                        match (rolling_update.partition, rolling_update.max_unavailable) {
+                            (Some(partition), Ok(Some(max_unavailable))) => partition >= 0 && max_unavailable > 0,
+                            (Some(partition), Ok(None)) => partition >= 0,
+                            (None, Ok(Some(max_unavailable))) => max_unavailable > 0,
+                            (None, Ok(None)) => true,
+                            (_, Err(())) => false,
+                        }
+                    })
                 )
             )
         }
