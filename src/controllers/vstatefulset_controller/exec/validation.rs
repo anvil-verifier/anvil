@@ -26,27 +26,38 @@ impl VStatefulSet {
 
         // updateStrategy
         if let Some(update_strategy) = self.spec().update_strategy() {
+            let rolling_update = update_strategy.rolling_update();
+            // Reject strings even when updateStrategy.type is omitted.
+            if let Some(rolling_update) = &rolling_update {
+                if let Err(()) = rolling_update.max_unavailable() {
+                    return false;
+                }
+            }
+
             if let Some(update_strategy_type) = update_strategy.type_() {
-                // update_strategy is either "Recreate" or "RollingUpdate"
+                // update_strategy is either "OnDelete" or "RollingUpdate"
                 if string_equal(&update_strategy_type, "RollingUpdate") {
-                    if let Some(rolling_update) = update_strategy.rolling_update() {
+                    if let Some(rolling_update) = rolling_update {
                         if let Some(partition) = rolling_update.partition() {
                             // partition should be non-negative
                             if partition < 0 {
                                 return false;
                             }
                         }
-                        if let Some(max_unavailable) = rolling_update.max_unavailable() {
-                            // max_unavailable should be positive
-                            if max_unavailable <= 0 {
-                                return false;
-                            }
+                        match rolling_update.max_unavailable() {
+                            Ok(Some(max_unavailable)) => {
+                                if max_unavailable <= 0 {
+                                    return false;
+                                }
+                            },
+                            Ok(None) => {},
+                            Err(()) => return false,
                         }
                     }
                 }
                 else if string_equal(&update_strategy_type, "OnDelete") {
                     // RollingUpdate block should not exist
-                    if update_strategy.rolling_update().is_some() {
+                    if rolling_update.is_some() {
                         return false;
                     }
                 }

@@ -233,14 +233,14 @@ impl StatefulSetUpdateStrategyView {
 
 pub struct RollingUpdateStatefulSetStrategyView {
     pub partition: Option<int>,
-    pub max_unavailable: Option<int>
+    pub max_unavailable: Result<Option<int>, ()>,
 }
 
 impl RollingUpdateStatefulSetStrategyView {
     pub open spec fn default() -> RollingUpdateStatefulSetStrategyView {
         RollingUpdateStatefulSetStrategyView {
             partition: None,
-            max_unavailable: None
+            max_unavailable: Ok(None),
         }
     }
     pub open spec fn with_partition(self, partition: int) -> RollingUpdateStatefulSetStrategyView {
@@ -252,7 +252,7 @@ impl RollingUpdateStatefulSetStrategyView {
 
     pub open spec fn with_max_unavailable(self, max_unavailable: int) -> RollingUpdateStatefulSetStrategyView {
         RollingUpdateStatefulSetStrategyView {
-            max_unavailable: Some(max_unavailable),
+            max_unavailable: Ok(Some(max_unavailable)),
             ..self
         }
     }

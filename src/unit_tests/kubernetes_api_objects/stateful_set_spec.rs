@@ -18,6 +18,28 @@ pub fn test_default() {
 }
 
 #[test]
+pub fn test_rolling_update_max_unavailable() {
+    use k8s_openapi::api::apps::v1::RollingUpdateStatefulSetStrategy as KubeStrategy;
+    use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString::{Int, String};
+
+    for (input, expected) in [
+        (None, Ok(None)),
+        (Some(Int(2)), Ok(Some(2))),
+        (Some(Int(0)), Ok(Some(0))),
+        (Some(Int(-1)), Ok(Some(-1))),
+        (Some(String("25%".into())), Err(())),
+        (Some(String("1".into())), Err(())),
+        (Some(String("invalid".into())), Err(())),
+    ] {
+        let strategy = RollingUpdateStatefulSetStrategy::from_kube(KubeStrategy {
+            max_unavailable: input,
+            ..Default::default()
+        });
+        assert_eq!(strategy.max_unavailable(), expected);
+    }
+}
+
+#[test]
 pub fn test_set_replicas() {
     let mut stateful_set_spec = StatefulSetSpec::default();
     stateful_set_spec.set_replicas(1);
